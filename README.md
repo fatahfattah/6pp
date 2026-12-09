@@ -3,7 +3,7 @@ Dutch 6PP database - provincie, plaats, postcode, straatnaam, latitude, longitud
 
 This repo contains a Dutch geolocation dataset. Most importantly it contains 6PP (4 numbers, and 2 characters) zipcode data, mapped to addresses and latitude/longitude data. Data is available in csv format but feel free to contact me if you require it in any other format.
 
-**Last updated:** December 2026, from the BAG of 1 December 2026.
+**Last updated:** December 2026, from that month's BAG release.
 
 ## Contents
 
@@ -21,7 +21,7 @@ This repo contains a Dutch geolocation dataset. Most importantly it contains 6PP
 
 The coordinates are the average location of all addresses on that postcode + street, so they are accurate at 6PP level.
 
-Roughly 467,000 postcodes and 479,000 rows in total.
+Around 470,000 postcodes and 480,000 rows in total.
 
 ## Source and licence
 
@@ -43,3 +43,13 @@ python3 scripts/update_6pp.py --redownload
 ```
 
 This downloads the BAG GeoPackage (~8 GB) to `.cache/`, which takes a while; the conversion itself takes about a minute. Without `--redownload` it reuses the copy already in `.cache/`, and `--gpkg <path>` points it at a copy elsewhere.
+
+## Automation
+
+- **Tests** ([`.github/workflows/tests.yml`](.github/workflows/tests.yml)) run on every pull request: they check the CSV (columns, postcode format, provinces, coordinates inside the Netherlands, no duplicates or garbled text) and unit-test the update script. Run them locally with:
+
+  ```bash
+  python3 -m unittest discover -s tests -v
+  ```
+
+- **Monthly update** ([`.github/workflows/monthly-update.yml`](.github/workflows/monthly-update.yml)) runs on the 3rd of every month: it rebuilds `6pp.csv` from the newest BAG, runs the tests, and opens a pull request if the data changed. It can also be started by hand from the Actions tab.

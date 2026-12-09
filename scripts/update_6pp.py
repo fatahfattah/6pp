@@ -176,14 +176,14 @@ def read_postbus_rows(path):
                 for row in csv.DictReader(f) if row["straatnaam"] == "Postbus"]
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--gpkg", type=Path, default=REPO / ".cache" / "bag-light.gpkg",
                         help="BAG GeoPackage to read (downloaded here if missing)")
     parser.add_argument("--redownload", action="store_true",
                         help="download a fresh copy of the BAG GeoPackage first")
     parser.add_argument("--output", type=Path, default=REPO / "6pp.csv")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.redownload or not args.gpkg.exists():
         log(f"Downloading BAG GeoPackage (~8 GB) to {args.gpkg}")
@@ -240,7 +240,11 @@ def main():
         out.append([province, place, postcode, street, f"{lat:.6f}", f"{lon:.6f}"])
 
     bag_postcodes = {row[2] for row in out}
-    postbus = [r for r in read_postbus_rows(args.output) if r["postcode"] not in bag_postcodes]
+    postbus = {}  # postcode -> row; the 2021 file listed a few PO boxes twice
+    for r in read_postbus_rows(args.output):
+        if r["postcode"] not in bag_postcodes:
+            postbus.setdefault(r["postcode"], r)
+    postbus = list(postbus.values())
     out += [[r["provincie"], r["plaats"], r["postcode"], r["straatnaam"], r["latitude"], r["longitude"]]
             for r in postbus]
     out.sort()
