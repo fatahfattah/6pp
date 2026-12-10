@@ -1,0 +1,59 @@
+name: Monthly data update
+
+# PDOK publishes a new BAG GeoPackage at the start of every month.
+on:
+  schedule:
+    - cron: "0 6 3 * *"  # 06:00 UTC on the 3rd of each month
+  workflow_dispatch:     # or run it by hand from the Actions tab
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The BAG download is ~8 GB; clear out preinstalled toolchains we don't need.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h .
+
+      - name: Rebuild 6pp.csv from the latest BAG
+        run: python scripts/update_6pp.py --redownload
+
+      - name: Update "Last updated" line in README
+        run: |
+          sed -i "s/^\*\*Last updated:\*\*.*/**Last updated:** $(date -u +'%B %Y'), from that month's BAG release./" README.md
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- 6pp.csv; then
+            echo "No changes in 6pp.csv"
+            exit 0
+          fi
+          month=$(date -u +'%Y-%m')
+          branch="data-update/$month"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add 6pp.csv README.md
+          git commit -m "Update dataset from the BAG ($month)"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[]')" ]; then
+            gh pr create --base main --head "$branch" \
+              --title "Update dataset from the BAG ($month)" \
+              --body "Automated monthly rebuild of \`6pp.csv\` from the latest BAG GeoPackage. The dataset tests passed in the [workflow run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          fi
